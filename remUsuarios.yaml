@@ -1,0 +1,14 @@
+# remover_usuarios.yml
+---
+- name: Remover usuarios
+  hosts: all
+  become: yes
+  vars:
+    user_list: "{{ users | default([]) }}"
+  tasks:
+    - name: Remover conta '{{ item }}' e seu diretorio home
+      user:
+        name: "{{ item }}"
+        state: absent
+        remove: yes
+      loop: "{{ user_list }}"

@@ -1,0 +1,38 @@
+# addUsuarios.yml
+---
+- name: Adicionar usuarios
+  hosts: all
+  become: yes
+  vars:
+    user_list: "{{ users | default([]) }}"
+    user_group: "{{ group | default('suporte') }}"
+  tasks:
+    - name: Criar conta '{{ item }}'
+      user:
+        name: "{{ item }}"
+        password: "{{ newpassword | password_hash('sha512') }}"
+        state: present
+        groups: "{{ user_group }}"
+        shell: /bin/bash
+        update_password: always
+      loop: "{{ user_list }}"
+
+    - name: Criar diretorio '.ssh' para '{{ item }}'
+      file:
+        path: "/home/{{ item }}/.ssh"
+        state: directory
+        mode: '0744'
+        owner: "{{ item }}"
+        group: "{{ item }}"
+        recurse: yes
+      loop: "{{ user_list }}"
+
+    - name: Importar chave SSH para '{{ item }}'
+      copy:
+        src: "/keys/{{ item }}/.ssh/authorized_keys"
+        dest: "/home/{{ item }}/.ssh/authorized_keys"
+        owner: "{{ item }}"
+        group: "{{ item }}"
+        mode: '0644'
+        force: no
+      loop: "{{ user_list }}"
