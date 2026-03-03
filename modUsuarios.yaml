@@ -1,0 +1,51 @@
+---
+- name: Modificar parametros de usuarios
+  hosts: all
+  become: yes
+  gather_facts: no
+
+  vars:
+    user_list: "{{ users | default([]) }}"
+    set_shell: "{{ shell | default('/bin/bash') }}"
+    set_comment: "{{ comment | default(omit) }}"
+    set_primary_group: "{{ primary_group | default(omit) }}"
+    extra_groups: "{{ add_groups | default(omit) }}"
+    lock_user: "{{ lock | default(omit) }}"
+    expire_date: "{{ expires | default(omit) }}"
+
+  tasks:
+    - name: Validar que 'users' foi informado
+      ansible.builtin.assert:
+        that:
+          - user_list | length > 0
+        fail_msg: "Passe: --extra-vars 'users=[\"user1\",\"user2\"]'"
+
+    - name: Alterar parametros do usuario (sem senha)
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: present
+        shell: "{{ set_shell }}"
+        comment: "{{ set_comment }}"
+        group: "{{ set_primary_group }}"
+        groups: "{{ extra_groups }}"
+        append: yes
+        password_lock: "{{ lock_user }}"
+        expires: "{{ expire_date }}"
+      loop: "{{ user_list }}"
+      when: newpassword is not defined or (newpassword | string | length) == 0
+
+    - name: Alterar parametros do usuario (com senha)
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: present
+        shell: "{{ set_shell }}"
+        comment: "{{ set_comment }}"
+        group: "{{ set_primary_group }}"
+        groups: "{{ extra_groups }}"
+        append: yes
+        password: "{{ newpassword | password_hash('sha512') }}"
+        update_password: always
+        password_lock: "{{ lock_user }}"
+        expires: "{{ expire_date }}"
+      loop: "{{ user_list }}"
+      when: newpassword is defined and (newpassword | string | length) > 0
